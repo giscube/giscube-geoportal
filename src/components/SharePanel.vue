@@ -148,8 +148,7 @@
 import { QInput, QSelect, QToggle } from 'quasar'
 import Vue from 'vue'
 import L from 'src/lib/leaflet'
-import length from '@turf/length'
-import area from '@turf/area'
+import { cumulativeLengths, polygonArea, roundLength } from 'src/lib/measureUtils'
 import ShareQuery from 'src/lib/shareQuery'
 
 import CopyToClipboard from './CopyToClipboard'
@@ -489,45 +488,20 @@ export default {
     addLayerWithMeasures (layer) {
       layer.tooltips = []
       if (layer instanceof L.Polygon) {
-        const areaPolygon = Math.round(area(layer.toGeoJSON()))
+        const areaPolygon = Math.round(polygonArea(layer))
         const position = layer.getBounds().getCenter()
         const tooltip = this.createTooltip(position, this.$store.state.map.mapObject)
         this.updateTooltipArea(tooltip, areaPolygon)
         layer.tooltips.push(tooltip)
       } else if (layer.getLatLngs && layer.getLatLngs().length > 1) {
-        const latlng = layer.getLatLngs()
-        const distances = this.calcDistanceBetweenPoints(latlng)
-        const points = latlng
-
-        let totalDistance = 0
+        const points = layer.getLatLngs()
+        const totals = cumulativeLengths(points)
         for (let i = 1; i < points.length; i++) {
-          var tooltip = this.createTooltip(points[i], this.$store.state.map.mapObject)
-          totalDistance += distances[i - 1]
-          this.updateTooltipDistance(tooltip, totalDistance, distances[i - 1])
+          const tooltip = this.createTooltip(points[i], this.$store.state.map.mapObject)
+          this.updateTooltipDistance(tooltip, roundLength(totals[i]), roundLength(totals[i] - totals[i - 1]))
           layer.tooltips.push(tooltip)
         }
       }
-    },
-    calc (path) {
-      const polyline = L.polyline(path)
-
-      const meters = length(polyline.toGeoJSON(), { units: 'kilometers' }) * 1000
-      let sqMeters = null
-
-      return {
-        length: meters,
-        area: sqMeters
-      }
-    },
-    calcDistanceBetweenPoints (geometry) {
-      const distances = []
-      const points = geometry
-      for (let i = 1; i < points.length; i++) {
-        let distance = this.calc([points[i - 1], points[i]]).length
-        distance = Math.floor(distance)
-        distances.push(distance)
-      }
-      return distances
     },
     createTooltip (position, map) {
       const icon = L.divIcon({
@@ -543,7 +517,7 @@ export default {
       return tooltip
     },
     updateTooltipArea (tooltip, sqMeters) {
-      const text = '<div class="leaflet-measure-tooltip-total">' + this.$n(sqMeters) + ' meters<sup>2</sup></div>'
+      const text = '<div class="leaflet-measure-tooltip-total">' + sqMeters.toLocaleString() + ' meters<sup>2</sup></div>'
       tooltip._icon.innerHTML = text
     },
     updateTooltipDistance (tooltip, total, difference) {
