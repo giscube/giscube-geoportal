@@ -25,6 +25,7 @@ import MiniMap from 'leaflet-minimap'
 
 import { makeBaseLayer } from '../lib/geomUtils'
 import { onToolClick } from '../lib/toolUtils'
+import { roundLength } from '../lib/measureUtils'
 import LayersControl from 'components/LayersControl.vue'
 require('microdisseny-leaflet-measure')
 require('microdisseny-leaflet-measure/dist/leaflet-measure.css')
@@ -299,11 +300,20 @@ export default {
       }).addTo(this.map)
     },
     addMeasureControl () {
-      this.map.measureControl = L.control.measure({
+      const measureControl = L.control.measure({
         measureUnit: 'meters',
         createButton: false
       })
-        .addTo(this.map)
+      const measureToUnits = measureControl.measureToUnits
+      measureControl._roundValue = roundLength
+      measureControl.measureToUnits = function (measure) {
+        const info = measureToUnits.call(this, measure)
+        if (measure.area) {
+          info.area = Math.round(measure.area * this.getMeasureUnit().factor).toLocaleString()
+        }
+        return info
+      }
+      this.map.measureControl = measureControl.addTo(this.map)
     },
     addScaleControl () {
       L.control.scale({ metric: true, imperial: false, 'position': 'bottomright' })

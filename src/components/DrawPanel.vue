@@ -145,10 +145,9 @@ import { saveAs } from 'file-saver'
 import { ClosePopup, QBtn, QBtnDropdown, QCheckbox, QItem, QItemSection, QItemLabel, QInput, QList, QTooltip } from 'quasar'
 import Vue from 'vue'
 import { mapState } from 'vuex'
-import length from '@turf/length'
-import area from '@turf/area'
 import L from 'src/lib/leaflet'
 import { createLayer } from 'src/lib/geomUtils'
+import { pathLength, polygonArea, roundLength } from 'src/lib/measureUtils'
 import { convertGeoJsonToDXF, downloadDXF, convertFeatureToWKT, downloadWKT } from 'src/lib/fileutils'
 import { onToolClick } from '../lib/toolUtils'
 import geoportalApi from 'src/api/geoportal'
@@ -264,10 +263,10 @@ export default {
         const lng = this.$n(latlng.lng, { maximumFractionDigits: 6, minimumFractionDigits: 6 })
         return lat + ' ' + lng + ' r' + Math.round(layer.getRadius() * 1000) / 1000
       } else if (layer instanceof L.Polygon) {
-        const value = this.$n(Math.round(area(layer.toGeoJSON(), { units: 'meters' })))
+        const value = Math.round(polygonArea(layer)).toLocaleString()
         return value + ' ' + this.$t('units.meters') + '<sup>2</sup>'
       } else if (layer instanceof L.Polyline) {
-        const value = this.$n(Math.round(length(layer.toGeoJSON(), { units: 'meters' })))
+        const value = roundLength(pathLength(layer.getLatLngs()))
         return value + ' ' + this.$t('units.meters')
       } else {
         return '<span style="width: 8ch"></span>'
@@ -275,7 +274,7 @@ export default {
     },
     measurementText (measure) {
       let result = ''
-      result += measure.area || Math.round(measure.length_ori * 100) / 100
+      result += measure.area || roundLength(measure.length_ori)
       result += ' ' + this.$t('units.' + measure.units_desc)
       if (measure.area) {
         result += '<sup>2</sup>'
