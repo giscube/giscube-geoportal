@@ -372,25 +372,29 @@ export default function makeGeoJsonOptions ({ style, styleRules, design }, { par
         }
       },
 
+      // Rendered lazily (on first access) to avoid rendering a template per feature at load time
       _tooltip: {
         configurable: false,
         enumerable: false,
-        writable: false,
-        value: (_ => {
-          if (!renderTooltip) {
-            return
-          }
-
-          try {
-            const r = renderTooltip({ ...feature.properties, obj: feature })
-            if (r) {
-              const el = document.createElement('div')
-              el.innerHTML = r
+        get: (_ => {
+          let rendered = false
+          let el
+          return () => {
+            if (rendered || !renderTooltip) {
               return el
             }
-          } catch (e) {
-            // Only show it in cansole (do not use except)
-            console.error(e)
+            rendered = true
+            try {
+              const r = renderTooltip({ ...feature.properties, obj: feature })
+              if (r) {
+                el = document.createElement('div')
+                el.innerHTML = r
+              }
+            } catch (e) {
+              // Only show it in cansole (do not use except)
+              console.error(e)
+            }
+            return el
           }
         })()
       },
@@ -406,10 +410,11 @@ export default function makeGeoJsonOptions ({ style, styleRules, design }, { par
               layer.setIcon(this._icon)
             }
 
-            if (this._tooltip) {
-              layer.bindTooltip(this._tooltip, {
+            if (renderTooltip) {
+              layer.bindTooltip(_ => this._tooltip || '', {
                 sticky: true
               })
+              layer.on('tooltipopen', _ => !this._tooltip && layer.closeTooltip())
             }
 
             if (canOverlap) {
@@ -496,7 +501,9 @@ export default function makeGeoJsonOptions ({ style, styleRules, design }, { par
     result.pointToLayer = (_, latlng) => L.marker(latlng)
   } else {
     // Set result properties
-    result.pointToLayer = (_, latlng) => L.circleMarker(latlng, { bubblingMouseEvents: false })
+    // Draw circle markers on a canvas instead of one SVG element per point (much faster with many points)
+    const renderer = L.canvas({ padding: 0.5 })
+    result.pointToLayer = (_, latlng) => L.circleMarker(latlng, { bubblingMouseEvents: false, renderer })
     result.style = feature => transform(modStyle, rules.getResult(feature), feature)
   }
 

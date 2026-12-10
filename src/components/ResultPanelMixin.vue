@@ -352,11 +352,25 @@ export default {
   },
   watch: {
     aggregated: function (aggregatedLayers) {
-      if (this.layer && this.layer.clearLayers && this.layer.clearLayers()) {
-        this.layer.clearLayers()
-        aggregatedLayers.forEach(layer => {
-          this.layer.addLayer(layer)
+      if (aggregatedLayers && this.layer && this.layer.eachLayer && this.layer.hasLayer) {
+        // Only remove/add the layers that changed (clearing and re-adding thousands of features is very slow)
+        const keep = new Set(aggregatedLayers)
+        const toRemove = []
+        this.layer.eachLayer(layer => {
+          if (!keep.has(layer)) {
+            toRemove.push(layer)
+          }
         })
+        const toAdd = aggregatedLayers.filter(layer => !this.layer.hasLayer(layer))
+
+        if (this.layer.removeLayers && this.layer.addLayers) {
+          // L.MarkerClusterGroup bulk methods
+          this.layer.removeLayers(toRemove)
+          this.layer.addLayers(toAdd)
+        } else {
+          toRemove.forEach(layer => this.layer.removeLayer(layer))
+          toAdd.forEach(layer => this.layer.addLayer(layer))
+        }
       }
       if (this.overlay) {
         this.pin()

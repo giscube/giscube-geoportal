@@ -8,6 +8,9 @@ import { mergeRowsData } from './utils'
 
 import Tooltip from '../Tooltip'
 
+// Shared canvas renderer for circle markers (one SVG element per point is very slow with many rows)
+const circleRenderer = L.canvas({ padding: 0.5 })
+
 const EDIT_EVENTS = 'editable:dragstart editable:drawing:start editable:vertex:click editable:editing'
 
 const pkGenerator = (function () {
@@ -434,7 +437,7 @@ export default class Row {
       }
     }
     if (this.info.shapeType === 'circle') {
-      config.pointToLayer = (_, latlng) => L.circleMarker(latlng)
+      config.pointToLayer = (_, latlng) => L.circleMarker(latlng, { renderer: circleRenderer })
     }
 
     return config

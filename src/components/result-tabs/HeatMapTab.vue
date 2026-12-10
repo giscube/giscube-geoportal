@@ -98,8 +98,11 @@ export default {
       } else {
         return []
       }
-    },
-    max () {
+    }
+  },
+  methods: {
+    // Not a computed: the layer contents are not reactive (markRaw) and change when filtering statistics
+    computeMax () {
       if (this.mapType === this.$t('tools.heatMap.defaultOption')) {
         return 5
       } else {
@@ -113,9 +116,7 @@ export default {
         })
         return values.reduce((a, b) => Math.max(a, b), -Infinity)
       }
-    }
-  },
-  methods: {
+    },
     removeHeatLayer () {
       if (this.heatLayer !== null) {
         this.map.removeLayer(this.heatLayer)
@@ -126,12 +127,13 @@ export default {
       const layers = this.layer && this.layer.getLayers()
       let coords = null
       if (layers && layers[0].feature && layers[0].feature.geometry && (layers[0].feature.geometry.type === 'Point' || layers[0].feature.geometry.type === 'MultiPoint')) {
+        const max = this.computeMax()
         coords = layers.map(layer => {
           const _coords = layer.feature.geometry.type === 'Point' ? [layer.feature.geometry.coordinates[1], layer.feature.geometry.coordinates[0]] : [layer.feature.geometry.coordinates[0][1], layer.feature.geometry.coordinates[0][0]]
           if (this.mapType !== this.$t('tools.heatMap.defaultOption')) {
-            return [..._coords, layer.feature.properties[this.mapType] / this.max]
+            return [..._coords, layer.feature.properties[this.mapType] / max]
           } else {
-            return [..._coords, this.max]
+            return [..._coords, max]
           }
         })
       }

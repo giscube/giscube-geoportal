@@ -5,7 +5,7 @@ import SingleTileWMSLayer from './SingleTileWMSLayer'
 import makeGeoJsonOptions from './makeGeoJsonOptions'
 import proj4 from 'proj4'
 import { Table } from './table'
-import { cloneClean } from './utils'
+import { cloneClean, markRaw } from './utils'
 import gmapsInit from './gmaps'
 import { parse } from 'wkt'
 import WMSCapabilities from 'wms-capabilities'
@@ -346,6 +346,11 @@ function createExternalLayerGeoJSON ({ layerDescriptor, title, options, map, pop
         } else {
           layer = geoJsonLayer
         }
+
+        // Leaflet layers must not be made reactive by Vue (very slow with many features)
+        markRaw(geoJsonLayer)
+        geoJsonLayer.eachLayer(markRaw)
+        markRaw(layer)
 
         resolve({
           type: 'GeoJSON',

@@ -15,7 +15,7 @@
       <q-slider
         :min="0"
         :max="100"
-        :value="opacity * 100"
+        :value="opacityPercent"
         @input="value => opacity = value"
       />
       </q-item>

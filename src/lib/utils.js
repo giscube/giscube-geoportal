@@ -1,5 +1,30 @@
 import axios from 'axios'
 import isEqualWith from 'lodash/isEqualWith.js'
+import Vue from 'vue'
+
+// Vue 2.6 has no markRaw. Vue does not walk into an object that already has an observer (__ob__),
+// so we attach an "empty" one: the object reference stays reactive wherever it is stored, but its
+// contents are not (e.g. Leaflet layers with thousands of features). Vue.set keeps working on it.
+const { Observer, Dep } = (_ => {
+  const ob = Vue.observable({}).__ob__
+  return { Observer: ob.constructor, Dep: ob.dep.constructor }
+})()
+
+export function markRaw (obj) {
+  if (obj && typeof obj === 'object' && !Object.prototype.hasOwnProperty.call(obj, '__ob__') && Object.isExtensible(obj)) {
+    const ob = Object.create(Observer.prototype)
+    ob.value = obj
+    ob.dep = new Dep()
+    ob.vmCount = 0
+    Object.defineProperty(obj, '__ob__', {
+      value: ob,
+      enumerable: false,
+      writable: true,
+      configurable: true
+    })
+  }
+  return obj
+}
 
 export function noop () {
   // No operation. Does nothing

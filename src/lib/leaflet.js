@@ -37,4 +37,14 @@ L.Icon.Default.mergeOptions({
   shadowUrl: require('leaflet/dist/images/marker-shadow.png')
 })
 
+// FIX L.Canvas keeps its paths in a linked list (layer._order = { layer, prev, next }).
+// When a layer ends up in Vue reactive state (e.g. map overlays), Vue walks this list
+// recursively and with many features throws "too much recursion" / "Maximum call stack size exceeded".
+// Non-extensible objects are not observed by Vue, and Leaflet only modifies existing properties.
+const canvasInitPath = L.Canvas.prototype._initPath
+L.Canvas.prototype._initPath = function (layer) {
+  canvasInitPath.call(this, layer)
+  Object.preventExtensions(layer._order)
+}
+
 export { L, L as default }
