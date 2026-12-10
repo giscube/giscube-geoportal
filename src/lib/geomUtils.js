@@ -562,6 +562,9 @@ export function makeBaseLayer (baseLayer, self) {
 }
 
 function reprojectFeature (feature) {
+  if (!feature || !feature.type) {
+    return null
+  }
   const reprojectCoordinates = (coords) => {
     const latlng = L.CRS.EPSG3857.unproject(L.point(coords))
     return [latlng.lng, latlng.lat]
@@ -586,12 +589,30 @@ function reprojectFeature (feature) {
         return ring.map(coords => reprojectCoordinates(coords))
       })
     })
+  } else if (feature.type.toLowerCase() === 'geometrycollection') {
+    feature.geometries = (feature.geometries || []).map(geom => reprojectFeature(geom)).filter(geom => geom)
   }
   return feature
 }
 
+// The wkt parser fails with 'TYPEZ', 'TYPE M', 'TYPE ZM' and 'MULTIPOINT Z', but it
+// accepts extra coordinate values without the dimension flag, so remove it
+function normalizeWKT (wkt) {
+  return wkt.trim().replace(
+    /(MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|GEOMETRYCOLLECTION|POINT|LINESTRING|POLYGON)\s*(ZM|Z|M)?\s*\(/gi,
+    '$1 ('
+  )
+}
+
 export function higlightWKTGeometry (value) {
-  let feature = reprojectFeature(parse(value))
+  if (typeof value !== 'string' || !value.trim()) {
+    return []
+  }
+  const feature = reprojectFeature(parse(normalizeWKT(value)))
+  if (!feature) {
+    console.warn('[higlightWKTGeometry] Unable to parse WKT geometry:', value)
+    return []
+  }
   const geojson = {
     type: 'FeatureCollection',
     features: [{
