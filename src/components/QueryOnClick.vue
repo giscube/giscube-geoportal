@@ -273,7 +273,7 @@ export default {
           if (result.elements && result.elements.length > 0 && result.elements[0]?.name.includes('wfs')) {
             results = this.getAttributesWFS(result)
           }
-          if (results.length > 0 && results.some(layer => layer.elements)) {
+          if (results?.length > 0 && results.some(layer => layer.elements)) {
             queryResults = results
           }
         })
