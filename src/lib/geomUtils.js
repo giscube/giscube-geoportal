@@ -637,6 +637,34 @@ export function higlightWKTGeometry (value) {
   return layers
 }
 
+function flattenWMSLayers (layer) {
+  if (!layer) {
+    return []
+  }
+  const children = layer.Layer || []
+  return [layer].concat(...children.map(flattenWMSLayers))
+}
+
+function getWMSLayerLonLatExtent (layer, version) {
+  if (layer.EX_GeographicBoundingBox && layer.EX_GeographicBoundingBox.length === 4) {
+    return layer.EX_GeographicBoundingBox.slice()
+  }
+  if (layer.LatLonBoundingBox && layer.LatLonBoundingBox.length === 4) {
+    return layer.LatLonBoundingBox.slice()
+  }
+  const boxes = layer.BoundingBox || []
+  const crs84 = boxes.find(box => box.crs === 'CRS:84')
+  if (crs84) {
+    return crs84.extent.slice()
+  }
+  const epsg4326 = boxes.find(box => box.crs === 'EPSG:4326')
+  if (epsg4326) {
+    const e = epsg4326.extent
+    return version === '1.3.0' ? [e[1], e[0], e[3], e[2]] : e.slice()
+  }
+  return null
+}
+
 export async function getWMSbbox (url, { layerDescriptor, headers }) {
   let layersName = []
   if (layerDescriptor) {
@@ -648,22 +676,24 @@ export async function getWMSbbox (url, { layerDescriptor, headers }) {
   return axios.get(url, { headers }).then(res => {
     try {
       const json = new WMSCapabilities(res.data).toJSON()
-      const layers = json.Capability.Layer.Layer.filter(layer => layersName.includes(layer.Name))
+      const layers = flattenWMSLayers(json.Capability.Layer).filter(layer => layersName.includes(layer.Name))
       let bbox
-      for (let i = 0; i < layers.length; i++) {
-        for (let j = 0; j < layers[i].BoundingBox.length; j++) {
-          if (layers[i].BoundingBox[j].crs === 'EPSG:4326') {
-            if (!bbox) {
-              bbox = layers[i].BoundingBox[j].extent
-            } else {
-              bbox[0] = layers[i].BoundingBox[j].extent[0] < bbox[0] ? layers[i].BoundingBox[j].extent[0] : bbox[0]
-              bbox[1] = layers[i].BoundingBox[j].extent[1] < bbox[1] ? layers[i].BoundingBox[j].extent[1] : bbox[1]
-              bbox[2] = layers[i].BoundingBox[j].extent[2] > bbox[2] ? layers[i].BoundingBox[j].extent[2] : bbox[2]
-              bbox[3] = layers[i].BoundingBox[j].extent[3] > bbox[3] ? layers[i].BoundingBox[j].extent[3] : bbox[3]
-            }
-          }
+      layers.forEach(layer => {
+        const extent = getWMSLayerLonLatExtent(layer, json.version)
+        if (!extent) {
+          return
         }
-      }
+        if (!bbox) {
+          bbox = extent
+        } else {
+          bbox = [
+            Math.min(bbox[0], extent[0]),
+            Math.min(bbox[1], extent[1]),
+            Math.max(bbox[2], extent[2]),
+            Math.max(bbox[3], extent[3])
+          ]
+        }
+      })
       return bbox
     } catch (error) {
       console.error('[Mapia Online] External WMS: unable to get bbox')
