@@ -4,7 +4,7 @@
     no-route-dismiss
     @hide="$emit('hide')"
   >
-    <q-card class="row q-pa-md justify-end">
+    <q-card class="feature-popup-dialog">
       <q-btn icon="close" size="sm" flat dense @click="onClose"/>
       <q-card-section>
         <feature-popup
@@ -47,3 +47,9 @@ export default {
   }
 }
 </script>
+
+<style>
+.feature-popup-dialog {
+  width: 90vw;
+}
+</style>
